@@ -1,80 +1,90 @@
-{-# LANGUAGE GADTs, MultiParamTypeClasses, FunctionalDependencies  #-}
+-- {-# LANGUAGE FunctionalDependencies #-}
+{-# LANGUAGE GADTs #-}
+
+-- {-# LANGUAGE MultiParamTypeClasses #-}
 
 -------------------------------------------------------------------------------
--- |
--- Module      : Control.Monad.CC.Cursor
--- Copyright   : (c) Dan Doel
--- License     : MIT
---
--- Maintainer  : Dan Doel
--- Stability   : Experimental
--- Portability : Non-portable (Generalized algebraic data types,
---                             Functional Dependencies)
---
--- Implements various cursor datatypes for iterating over collections
-module Control.Monad.CC.Cursor (
-        Cursor(..),
-        Iterator,
-        generator,
-        iterator,
-        current,
-        next,
-        open,
-        update,
---        Walkable(..),
---        Zipper,
---        zipper,
---        previousDir,
---        currentTerm,
---        move
-    ) where
 
-import Prelude hiding (zip, mapM, mapM_)
+{- |
+Module      : Control.Monad.CC.Cursor
+Copyright   : (c) Dan Doel
+License     : MIT
+
+Maintainer  : Dan Doel
+Stability   : Experimental
+Portability : Non-portable (Generalized algebraic data types,
+                            Functional Dependencies)
+
+Implements various cursor datatypes for iterating over collections
+-}
+module Control.Monad.CC.Cursor (
+    Cursor (..),
+    Iterator,
+    generator,
+    iterator,
+    current,
+    next,
+    open,
+    update,
+    --        Walkable(..),
+    --        Zipper,
+    --        zipper,
+    --        previousDir,
+    --        currentTerm,
+    --        move
+) where
+
 import Control.Monad hiding (mapM, mapM_)
 import Control.Monad.CC
+import Prelude hiding (mapM, mapM_, zip)
 
-import Data.Maybe
 import Data.Foldable
 import Data.Traversable hiding (traverse)
 
--- | A generalized type that represents a reified data structure traversal.
--- The other traversal data types in this module are special cases of this
--- general type. Cursor is parameterized by four types:
---
--- m : The monad in which the Cursor object is usable.
---
--- r : The result type, which will be stored in the cursor once the traversal
---     has been completed.
---
--- b : The type that the cursor expects to receive before moving on to the
---     next element in the traversal.
---
--- a : The element type to which the Cursor provides access at each step in
---     the traversal.
-data Cursor m r b a where
-   Current :: Monad m => a -> (b -> m (Cursor m r b a)) -> Cursor m r b a
-   Done    :: Monad m => r -> Cursor m r b a
+{- | A generalized type that represents a reified data structure traversal.
+The other traversal data types in this module are special cases of this
+general type. Cursor is parameterized by four types:
 
--- | A simple iterator, which provides a way to view each of the elements of
--- a data structure in order.
+m : The monad in which the Cursor object is usable.
+
+r : The result type, which will be stored in the cursor once the traversal
+    has been completed.
+
+b : The type that the cursor expects to receive before moving on to the
+    next element in the traversal.
+
+a : The element type to which the Cursor provides access at each step in
+    the traversal.
+-}
+data Cursor m r b a where
+    Current :: (Monad m) => a -> (b -> m (Cursor m r b a)) -> Cursor m r b a
+    Done :: (Monad m) => r -> Cursor m r b a
+
+{- | A simple iterator, which provides a way to view each of the elements of
+a data structure in order.
+-}
 type Iterator m a = Cursor m () () a
 
--- | A function for making a cursor out of a free form generator, similar to
--- using 'yield' in Ruby or Python. For example:
---
--- > generator $ \yield -> do a <- yield 1 ; yield 2 ; b <- yield 3 ; return [a,b]
-generator :: MonadDelimitedCont p s m => ((a -> m b) -> m r) -> m (Cursor m r b a)
+{- | A function for making a cursor out of a free form generator, similar to
+using 'yield' in Ruby or Python. For example:
+
+> generator $ \yield -> do a <- yield 1 ; yield 2 ; b <- yield 3 ; return [a,b]
+-}
+generator :: (MonadDelimitedCont p s m) => ((a -> m b) -> m r) -> m (Cursor m r b a)
 generator f = reset (\p -> Done `liftM` f (yield p))
- where yield p a = shift p (\k -> return $ Current a (k . return))
+  where
+    yield p a = shift p (\k -> return $ Current a (k . return))
 
 -- A general cursor builder; takes the traversal function, a data structure, and
 -- returns a corresponding cursor. Currently not exported, just used internally.
-makeCursor :: (MonadDelimitedCont p s m) =>
-                ((a -> m b) -> t -> m r) -> t -> m (Cursor m r b a)
+makeCursor ::
+    (MonadDelimitedCont p s m) =>
+    ((a -> m b) -> t -> m r) -> t -> m (Cursor m r b a)
 makeCursor iter t = generator $ flip iter t
 
--- | Creates an Iterator that will yield each of the elements of a Foldable in
--- order.
+{- | Creates an Iterator that will yield each of the elements of a Foldable in
+order.
+-}
 iterator :: (Foldable t, MonadDelimitedCont p s m) => t a -> m (Iterator m a)
 iterator = makeCursor mapM_
 
@@ -84,20 +94,22 @@ next = update ()
 
 -- | Extracts the current element from a cursor, if applicable.
 current :: Cursor m r b a -> Maybe a
-current (Done _)      = Nothing
+current (Done _) = Nothing
 current (Current a _) = Just a
 
--- | Begins an updating traversal over a Traversable structure. At each step,
--- the cursor will hold an element of type a, and providing an element of type
--- b will move on to the next step. When done, a new Traversable object holding
--- elements of type b will be available.
+{- | Begins an updating traversal over a Traversable structure. At each step,
+the cursor will hold an element of type a, and providing an element of type
+b will move on to the next step. When done, a new Traversable object holding
+elements of type b will be available.
+-}
 open :: (Traversable t, MonadDelimitedCont p s m) => t a -> m (Cursor m (t b) b a)
 open = makeCursor mapM
 
--- | Provides an item to a Cursor, moving on to the next step in the traversal.
--- (has no effect on a finished Cursor).
+{- | Provides an item to a Cursor, moving on to the next step in the traversal.
+(has no effect on a finished Cursor).
+-}
 update :: b -> Cursor m r b a -> m (Cursor m r b a)
-update _ c@(Done _)    = return c
+update _ c@(Done _) = return c
 update b (Current _ k) = k b
 
 -- Removing for now. This isn't remotely done, and I need to reread ccshan's
