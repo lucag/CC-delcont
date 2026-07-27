@@ -1,0 +1,51 @@
+name:          CC-delcont
+version:       0.2.1.0
+description:
+  An implementation of multi-prompt delimited continuations based
+  on the paper, /A Monadic Framework for Delimited Continuations/,
+  by R. Kent Dybvig, Simon Peyton Jones and Amr Sabry
+  (<http://www.cs.indiana.edu/~sabry/papers/monadicDC.pdf>).
+  It also includes a corresponding implementation of dynamically
+  scoped variables, as implemented in the paper,
+  /Delimited Dynamic Binding/, by Oleg Kiselyov, Chung-chieh Shan
+  and Amr Sabry
+  (<http://okmij.org/ftp/papers/DDBinding.pdf>),
+  adapted from the original haskell code,
+  (<http://okmij.org/ftp/packages/DBplusDC.tar.gz>).
+
+synopsis:      Delimited continuations and dynamically scoped variables
+category:      Control
+license:       OtherLicense
+license-file:  LICENSE
+copyright:
+  Copyright (c) 2005--2008, R. Kent Dybvig, Simon Peyton Jones,
+  Amr Sabry, Oleg Kiselyov, Chung-chieh Shan
+
+author:
+  R. Kent Dybvig, Simon Peyton Jones, Amr Sabry, Oleg Kiselyov,
+  Chung-chieh Shan
+
+maintainer:    dan.doel@gmail.com
+homepage:      http://code.haskell.org/~dolio/CC-delcont
+stability:     Experimental
+tested-with:   GHC >=0
+build-type:    Simple
+cabal-version: >=1.8
+
+library
+  build-depends:
+      base  >=4 && <5
+    , mtl   >=2 && <3
+
+  exposed-modules:
+    Control.Monad.CC
+    Control.Monad.CC.Cursor
+    Control.Monad.CC.Dynvar
+    Control.Monad.CC.Prompt
+    Control.Monad.CC.Seq
+
+  extensions:
+    MultiParamTypeClasses UndecidableInstances FunctionalDependencies
+    Rank2Types GeneralizedNewtypeDeriving FlexibleInstances GADTs
+
+  ghc-options:     -O2 -Wall
